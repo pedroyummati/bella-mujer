@@ -1,0 +1,15 @@
+{
+  "name": "bella-mujer",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node prueba.mjs && node prueba.mjs --produccion-simulada"
+  },
+  "dependencies": {
+    "@netlify/database": "2.0.5",
+    "mercadopago": "3.7.0"
+  }
+}

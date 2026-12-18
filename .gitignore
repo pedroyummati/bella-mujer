@@ -1,0 +1,6 @@
+.env
+.env.*
+!.env.example
+datos/
+node_modules/
+.netlify/
