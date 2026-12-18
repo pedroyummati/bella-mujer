@@ -33,12 +33,9 @@ try{
  const c=await call('catalog')
  assert.equal(c.products[0].stock,3)
  assert.equal(c.rates[0].cost,1000)
- const delivery={name:'Test',phone:'111',email:'test@example.org',cp:'1425',address:'Calle 123'}
- const checkout=async()=>({'x-delivery-token':(await call('delivery',delivery)).token})
- const headers=await checkout()
+ const headers={'x-shipping-postcode':'1425'}
  const item={id:product.id,quantity:2}
- await call('create-preference',[item],400)
- for(const invalid of [[],[null],[item,item],[{...item,id:'no-existe'}],...[0,-1,1.5,4,'2'].map(quantity=>[{...item,quantity}])]){
+ for(const invalid of [[],[null],[item,item],[{...item,id:'no-existe'}],...[0,-1,1.5,'2'].map(quantity=>[{...item,quantity}])]){
    await call('create-preference',invalid,400,headers)
  }
  const result=await call('create-preference',[{...item,unit_price:1,price:0,title:'Falso',currency_id:'USD',total:1}],200,headers)
@@ -48,8 +45,7 @@ try{
  assert.equal(preference.auto_return,'approved')
  assert.equal(preference.notification_url,origin+'/api/webhook')
  for(const key of ['success','failure','pending'])assert.equal(preference.back_urls[key],origin+'/?pedido='+ref+'&resultado='+key)
- await call('create-preference',[{...item,quantity:1}],400,headers)
- assert.equal((await call('catalog')).products[0].stock,1)
+ assert.equal((await call('catalog')).products[0].stock,3)
  const hook='webhook?type=payment&data.id=321'
  await call(hook,{},400)
  const sig=createHmac('sha256','test').update('id:321;request-id:abc;ts:123;').digest('hex')
@@ -66,10 +62,19 @@ try{
  const a=await call('admin')
  assert.equal(a.orders.length,1);assert.equal(a.orders[0].state,'Pagado')
  assert.equal(a.catalog.products[0].stock,1)
+ const direct=await call('create-preference',[{id:c.products[1].id,quantity:1}])
+ assert(direct.init_point)
+ assert(!preference.shipments)
+ assert.equal((await call('admin')).orders[0].total,4500)
+ product.stock=0
+ await call('product',{product,revision:(await call('catalog')).revision})
+ await call('create-preference',[item],200,{'x-shipping-postcode':'9999'})
+ assert.equal((await call('admin')).orders[0].total,6000)
+ assert(!preference.shipments)
  fail=true
- const failed=await call('create-preference',[{...item,quantity:1}],502,await checkout())
+ const failed=await call('create-preference',[{...item,quantity:1}],502)
  assert(!failed.error.includes('test error'))
- assert.equal((await call('catalog')).products[0].stock,1)
+ assert.equal((await call('catalog')).products[0].stock,0)
  await call('logout',{});await call('admin',null,401)
  console.log('OK · precios del catálogo, cantidades, entrega, panel, tarifas, stock, total, pago simulado, firma y notificación duplicada')
  process.exit(0)

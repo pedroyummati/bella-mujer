@@ -1,7 +1,7 @@
 import {MercadoPagoConfig,Preference,Payment} from 'mercadopago'
 import {randomUUID,createHmac,timingSafeEqual} from 'node:crypto'
 
-export function createShop({origin,secret,get,save,sessions,deliveries,attempts,getImage,saveImage,transaction,serve}){
+export function createShop({origin,secret,get,save,sessions,attempts,getImage,saveImage,transaction,serve}){
 const {MP_SECRET,MP_SANDBOX='true'}=process.env
 const MP_ACCESS_TOKEN=process.env.MP_ACCESS_TOKEN
 const secure=origin.startsWith('https://')
@@ -30,7 +30,7 @@ function update(){
  let changed=false
  for(const o of orders)if(o.state==='Pendiente'&&o.until<Date.now()){
   o.state='Vencido'
-  for(const line of o.lines)catalog.products.find(p=>p.id===line.id).stock+=line.quantity
+  if(!o.direct)for(const line of o.lines)catalog.products.find(p=>p.id===line.id).stock+=line.quantity
   changed=true
  }
  if(changed)commit(catalog,orders)
@@ -74,6 +74,13 @@ return async function handle(req,res){
  if(pay.live_mode!==!sandbox)return send({ok:true})
  const {orders,catalog}=update(),o=orders.find(o=>o.id===pay.external_reference)
  if(o&&pay.status==='approved'&&pay.transaction_amount===o.total&&pay.currency_id==='ARS'&&!o.payment){
+ if(o.direct){
+   o.email=pay.payer?.email||''
+   for(const line of o.lines){
+     const product=catalog.products.find(p=>p.id===line.id)
+     if(product?.stock!=null)product.stock=Math.max(0,product.stock-line.quantity)
+   }
+ }
  o.payment=id;o.state=o.state==='Pendiente'?'Pagado':'Revisar pago tardío';commit(catalog,orders)
  }else if(o&&o.payment===id&&['refunded','charged_back'].includes(pay.status)){o.state='Revisar devolución';commit(catalog,orders)}
  return send({ok:true})
@@ -92,23 +99,10 @@ return async function handle(req,res){
  }
  if(path==='/api/logout'){sessions.delete(sid);return send(true)}
  const {catalog:c,orders}=update()
- if(path==='/api/delivery'){
- check(live,'Mercado Pago pendiente de configuración')
- const rate=c.rates.find(r=>r.from<=b.cp&&r.to>=b.cp)
- check(rate&&/^\d{4}$/.test(b.cp)&&[b.name,b.address,b.phone,b.email].every(v=>typeof v==='string'&&v.trim().length>=3&&v.length<=200)&&b.email.includes('@'))
- check(deliveries.size<2000,'Hay demasiadas solicitudes. Intentá en unos minutos.')
- const token=randomUUID()
- const {name,address,phone,email,cp}=b
- deliveries.set(token,{name,address,phone,email,cp,expires:Date.now()+300000})
- return send({token})
- }
  if(path==='/api/create-preference'){
- check(live,'Mercado Pago pendiente de configuración')
- const token=req.headers['x-delivery-token']
- const d=deliveries.get(token)
- check(d&&d.expires>Date.now(),'Volvé a confirmar los datos de entrega.')
- const rate=c.rates.find(r=>r.from<=d.cp&&r.to>=d.cp)
- check(rate,'Volvé a calcular el envío.')
+ check(live,'Mercado Pago todavía no está configurado en esta tienda. No se realizó ningún cobro.')
+ const cp=req.headers['x-shipping-postcode']||''
+ const rate=/^\d{4}$/.test(cp)?c.rates.find(r=>r.from<=Number(cp)&&r.to>=Number(cp)):null
  const lines=[]
  check(Array.isArray(b)&&b.length>0&&b.length<=100,'Carrito inválido')
  for(const item of b){
@@ -116,20 +110,19 @@ return async function handle(req,res){
  const {id,quantity}=item
  check(!lines.some(l=>l.id===id),'Producto repetido')
  const p=c.products.find(p=>p.id===id&&p.active)
- check(p&&number(quantity)&&quantity>0&&quantity<=p.stock,'Revisá el stock disponible')
+ check(p&&number(quantity)&&quantity>0,'Producto o cantidad inválidos')
  check(number(p.price)&&p.price>0,'Precio no disponible')
- p.stock-=quantity;lines.push({id,quantity,title:p.name,unit_price:p.price,currency_id:'ARS'})
+ lines.push({id,quantity,title:p.name,unit_price:p.price,currency_id:'ARS'})
  }
- const total=lines.reduce((s,l)=>s+l.quantity*l.unit_price,rate.cost)
- deliveries.delete(token)
+ const total=lines.reduce((s,l)=>s+l.quantity*l.unit_price,rate?.cost??0)
  const id=randomUUID(),until=Date.now()+1800000
- const order={id,until,lines,total,state:'Pendiente',name:d.name,email:d.email,address:d.address,phone:d.phone,cp:d.cp,shipping:rate.cost}
+ const order={id,until,lines,total,state:'Pendiente',direct:true,name:'Pedido '+id.slice(0,8),cp:rate?cp:'',shipping:rate?.cost??null}
  orders.unshift(order);commit(c,orders)
  const back=origin+'/?pedido='+id
  try{
  const pref=await new Preference(client).create({body:{
-   items:lines,external_reference:id,payer:{email:d.email},
-   shipments:{cost:rate.cost,mode:'not_specified'},
+   items:lines,external_reference:id,
+   ...(rate?{shipments:{cost:rate.cost,mode:'not_specified'}}:{}),
    expires:true,expiration_date_to:new Date(until).toISOString(),
    notification_url:origin+'/api/webhook',
    back_urls:{success:back+'&resultado=success',pending:back+'&resultado=pending',failure:back+'&resultado=failure'},
@@ -152,7 +145,6 @@ return async function handle(req,res){
  const p=b.product
  check(p.name.trim()&&number(p.price)&&p.price>0&&number(p.old)&&(p.stock===null||number(p.stock)))
  let old=c.products.find(v=>v.id===p.id)
- if(old&&orders.some(o=>o.state==='Pendiente'&&o.lines.some(l=>l.id===p.id)))check(p.stock===old.stock,'Hay reservas pendientes para este producto')
  if(b.image){
  const m=b.image.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/)
  check(m,'Usá JPG, PNG o WEBP')

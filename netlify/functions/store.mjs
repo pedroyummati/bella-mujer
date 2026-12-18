@@ -32,18 +32,17 @@ export async function dispatch(request,context,pool){
   const db=await pool.connect()
   try{
     await db.query('BEGIN')
-    // Una reserva y la actualización de stock se confirman juntas.
+    // El pago y la actualización de stock se confirman juntas.
     const readOnly=request.method==='GET' && url.pathname.startsWith('/img/')
     const {rows}=await db.query('SELECT state FROM bella_store WHERE id=1'+(readOnly?'':' FOR UPDATE'))
     const state=rows[0].state
     const before=JSON.stringify(state)
-    const sessions=new Map(state.sessions),deliveries=new Map(state.deliveries),attempts=new Map(state.attempts)
+    const sessions=new Map(state.sessions),attempts=new Map(state.attempts)
     const now=Date.now()
     for(const [k,t] of sessions)if(t<=now)sessions.delete(k)
-    for(const [k,d] of deliveries)if(d.expires<=now)deliveries.delete(k)
     for(const [k,a] of attempts)if(!a.some(t=>t>now-60000))attempts.delete(k)
     const handle=createShop({
-      origin,secret:process.env.ADMIN_PASSWORD,sessions,deliveries,attempts,
+      origin,secret:process.env.ADMIN_PASSWORD,sessions,attempts,
       get:k=>structuredClone(state[k]),save:(k,v)=>{state[k]=structuredClone(v)},
       transaction:fn=>fn(),
       async getImage(id){
@@ -57,7 +56,7 @@ export async function dispatch(request,context,pool){
       await db.query('ROLLBACK')
       return response
     }
-    Object.assign(state,{sessions:[...sessions],deliveries:[...deliveries],attempts:[...attempts]})
+    Object.assign(state,{sessions:[...sessions],attempts:[...attempts]})
     const after=JSON.stringify(state)
     if(!readOnly && after!==before)await db.query('UPDATE bella_store SET state=$1::jsonb WHERE id=1',[after])
     await db.query('COMMIT')

@@ -27,10 +27,9 @@ function header(){
 function save(){for(let [k,v] of Object.entries({cart,fav,cp}))localStorage.setItem(k,JSON.stringify(v));header()}
 const categories=()=>`<div id="categories">${cats.map((n,i)=>btn('cat:'+i,`<i style="background-position:${i%4*100/3}% ${i<4?0:100}%"></i>${n}`,filter===n?'selected':'')).join('')}</div>`
 const price=p=>`<strong>${money(p.price)}</strong> ${p.old>p.price?'<del>'+money(p.old)+'</del>':''}`
-const available=p=>p.stock===null?'Stock a confirmar':p.stock?'Disponible':'Agotado'
-const addBtn=p=>btn('add:'+p.id,icon('bag')+' Agregar'+(p.stock===0?'':' al carrito'),'btn add')
+const addBtn=p=>btn('add:'+p.id,icon('bag')+' Agregar al carrito','btn add')
 function cards(arr){
- return arr.length?`<div class="cards">${arr.map(p=>`<article><button class="photo" data-act="detail:${p.id}"><img loading="lazy" src="${esc(p.photo)}" alt="${esc(p.name)}">${p.old>p.price?'<em>−'+Math.round(100-100*p.price/p.old)+'%</em>':''}</button><button aria-label="Guardar ${esc(p.name)}" data-act="like:${p.id}" class="like ${fav.includes(p.id)?'liked':''}">${icon('heart')}</button><section>${btn('detail:'+p.id,esc(p.name),'name')}<div>${price(p)}</div><small>${available(p)}</small>${p.stock===0?'':addBtn(p)}</section></article>`).join('')}</div>`:`<div class="empty"><h3>${filter==='Favoritos'?'Todavía no guardaste favoritos':query?'No encontramos productos':'Próximamente en Bella Mujer'}</h3>${btn('all','Ver toda la tienda')} ${contact('¡Hola! Quisiera consultar por '+(query||filter))}</div>`
+ return arr.length?`<div class="cards">${arr.map(p=>`<article><button class="photo" data-act="detail:${p.id}"><img loading="lazy" src="${esc(p.photo)}" alt="${esc(p.name)}">${p.old>p.price?'<em>−'+Math.round(100-100*p.price/p.old)+'%</em>':''}</button><button aria-label="Guardar ${esc(p.name)}" data-act="like:${p.id}" class="like ${fav.includes(p.id)?'liked':''}">${icon('heart')}</button><section>${btn('detail:'+p.id,esc(p.name),'name')}<div>${price(p)}</div>${addBtn(p)}</section></article>`).join('')}</div>`:`<div class="empty"><h3>${filter==='Favoritos'?'Todavía no guardaste favoritos':query?'No encontramos productos':'Próximamente en Bella Mujer'}</h3>${btn('all','Ver toda la tienda')} ${contact('¡Hola! Quisiera consultar por '+(query||filter))}</div>`
 }
 
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -83,35 +82,58 @@ function render(){
  }
 }
 function go(f='',q=''){modal.close();filter=f;query=q;render();window.scrollTo(0,0)}
-function detail(p){popup(`<img class="large" src="${esc(p.photo)}" alt="${esc(p.name)}"><small>${esc(p.category)} · ${available(p)}</small><h2>${esc(p.name)}</h2>${price(p)}<p>${esc(p.desc)}</p>${p.stock===0?'':addBtn(p)}${contact('Hola, me interesa '+p.name)}`)}
+function detail(p){popup(`<img class="large" src="${esc(p.photo)}" alt="${esc(p.name)}"><small>${esc(p.category)}</small><h2>${esc(p.name)}</h2>${price(p)}<p>${esc(p.desc)}</p>${addBtn(p)}${contact('Hola, me interesa '+p.name)}`)}
 const items=()=>Object.entries(cart).map(([id,q])=>({...find(id),q}))
 const subtotal=()=>items().reduce((a,p)=>a+p.q*p.price,0)
 const rate=()=>C.rates.find(r=>r.from<=Number(cp)&&r.to>=Number(cp))
 const total=()=>subtotal()+(rate()?.cost||0)
 function bag(){
- const ready=items().every(p=>p.stock>=p.q)
- popup(`<h2>Tu carrito</h2>`+(!items().length?'<p>Tu carrito está vacío.</p>'+btn('all','Explorar la tienda'):`${items().map(p=>`<div class="line"><img src="${esc(p.photo)}" alt=""><div>${esc(p.name)}<br><small>${available(p)}</small><div class="qty">${btn('minus:'+p.id,'−','')} ${p.q} ${btn('add:'+p.id,'+','')}</div></div><div>${money(p.q*p.price)}<br>${btn('remove:'+p.id,'Quitar','link')}</div></div>`).join('')}
+ const products=items()
+ if(!products.length)return popup('<h2>Tu carrito</h2><p>Tu carrito está vacío.</p>'+btn('all','Explorar la tienda'))
+ popup(`<h2>Tu carrito</h2>
+ <div class="cart-pay">
+ <div class="row">${rate()?'Total con envío':'Total sin envío'} <strong>${money(total())}</strong></div>
+ <button class="btn" type="button" data-act="checkout">Pagar con Mercado Pago</button>
+ <div id="payError" role="alert" class="err"></div>
+ </div>
+ ${products.map(p=>`<div class="line"><img src="${esc(p.photo)}" alt=""><div>${esc(p.name)}<div class="qty">${btn('minus:'+p.id,'−','')} ${p.q} ${btn('add:'+p.id,'+','')}</div></div><div>${money(p.q*p.price)}<br>${btn('remove:'+p.id,'Quitar','link')}</div></div>`).join('')}
  <div class="row">Subtotal <strong>${money(subtotal())}</strong></div>
- <form id="shipping"><input aria-label="Código postal" name="cp" inputmode="numeric" required pattern="[0-9]{4}" maxlength="4" placeholder="Código postal" value="${esc(cp)}"><button class="btn alt">Calcular envío</button></form>${cp?btn("resetcp","Borrar código postal","link"):""}
- <p>${rate()?'Envío a CP '+esc(cp)+' · '+money(rate().cost):cp?'Sin tarifa para este código postal. Consultá el envío por WhatsApp.':'Ingresá tu código postal para calcular el envío.'}</p>
- ${rate()?'<div class="row">Total <strong>'+money(total())+'</strong></div>':''}
- ${ready&&rate()&&C.live?btn('checkout','Continuar con Mercado Pago'):'<p>'+(!ready?'Confirmá disponibilidad por WhatsApp antes de pagar.':!C.live?'Coordiná el pago por WhatsApp.':'Para pagar online necesitás una tarifa de envío.')+'</p>'}
- ${contact('¡Hola, Bella Mujer! Quisiera confirmar este pedido:\n'+items().map(p=>p.q+' × '+p.name+' · '+money(p.price*p.q)).join('\n')+'\nSubtotal '+money(subtotal())+(cp?'\nCP '+cp:'')+(rate()?'\nTotal con envío '+money(total()):''),'Consultar pedido por WhatsApp')}${btn('close','Seguir comprando','link')}`))
+ <form id="shipping"><input aria-label="Código postal" name="cp" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Código postal" value="${esc(cp)}"><button class="btn alt">Calcular envío</button></form>${cp?btn("resetcp","Borrar código postal","link"):""}
+ <p>${rate()?'Envío a CP '+esc(cp)+' · '+money(rate().cost):(cp?'No hay tarifa para este código postal. ':'El envío es opcional. ')+'Podés pagar los productos ahora y coordinar la entrega después.'}</p>
+ <div class="cart-help">${contact('Hola, tengo una consulta sobre mi carrito: '+products.map(p=>p.q+' × '+p.name).join(', '),'Consultar por WhatsApp')}</div>
+ ${btn('close','Seguir comprando','link')}`)
+}
+async function checkout(button){
+ if(button.getAttribute('aria-busy')==='true')return
+ button.textContent='Redirigiendo a Mercado Pago...'
+ button.setAttribute('aria-busy','true')
+ const error=$('#payError')
+ error.textContent=''
+ try{
+   const lines=items().map(p=>({id:p.id,quantity:p.q}))
+   const payment=await api('create-preference',lines,rate()?{'X-Shipping-Postcode':cp}:{})
+   if(!payment.init_point)throw Error('Mercado Pago no devolvió un enlace de pago.')
+   if(modal.open&&button.isConnected)location.assign(payment.init_point)
+ }catch(err){
+   error.textContent=err instanceof TypeError||err instanceof SyntaxError?'No pudimos conectar con la tienda. Intentá nuevamente.':err.message
+ }finally{
+   button.textContent='Pagar con Mercado Pago'
+   button.removeAttribute('aria-busy')
+ }
 }
 function field(label,name,v='',type='text',attr='required'){return `<label>${label}<input name="${name}" type="${type}" value="${esc(v)}" ${attr}></label>`}
-function checkout(){popup(`<h2>Datos de entrega</h2><form id="pay">${field('Nombre completo','name')}${field('Correo electrónico','email','','email')}${field('Teléfono','phone','','tel')}${field('Calle, número, localidad y provincia','address')}<p>CP ${esc(cp)} · Total con envío ${money(total())}</p><button class="btn">Pagar con Mercado Pago</button></form>`)}
 
 
 async function admin(){
  modal.close();A=await api('admin')
  main.innerHTML=`<div class="wrap panel"><a href="/">← Volver a la tienda</a><h2>Administración</h2>${A?`<div class="tools">${btn('edit','Nuevo producto')}${btn('settings','Portada y envíos','btn alt')}${btn('logout','Cerrar sesión','link')}</div>
  <p>Mercado Pago · ${A.live?'Configurado':'Faltan credenciales o dominio HTTPS'}</p>
- <h3>Productos</h3>${A.catalog.products.map(p=>`<div class="line"><img src="${esc(p.photo)}" alt=""><div>${esc(p.name)} · ${money(p.price)}<br><small>${p.active?'Publicado':'Archivado'} · Stock ${p.stock??'a confirmar'}</small></div>${btn('edit:'+p.id,'Editar','btn alt')}</div>`).join('')}
- <h3>Pedidos</h3>${A.orders.map(o=>`<details><summary>${esc(o.name)} · ${money(o.total)} · ${esc(o.state)}</summary><p>${esc([o.email,o.phone,o.address,o.cp].join(' · '))}</p>${o.lines.map(l=>l.quantity+' × '+esc(l.title)).join('<br>')}<p>Envío ${money(o.shipping)} · Pago ${esc(o.payment||'sin acreditar')}</p>${o.payment?['En preparación','Enviado','Entregado'].map((v,i)=>btn('stage:'+o.id+':'+i,v,'btn alt')).join(''):''}</details>`).join('')||'Todavía no hay pedidos.'}`:`<form id="login">${field('Clave de administración','pass','','password')}<button class="btn">Ingresar</button><p class="err"></p></form>`}</div>`
+ <h3>Productos</h3>${A.catalog.products.map(p=>`<div class="line"><img src="${esc(p.photo)}" alt=""><div>${esc(p.name)} · ${money(p.price)}<br><small>${p.active?'Publicado':'Archivado'} · Stock ${p.stock??'sin registrar'}</small></div>${btn('edit:'+p.id,'Editar','btn alt')}</div>`).join('')}
+ <h3>Pedidos</h3>${A.orders.map(o=>`<details><summary>${esc(o.name)} · ${money(o.total)} · ${esc(o.state)}</summary><p>${esc([o.email,o.phone,o.address,o.cp].join(' · '))}</p>${o.lines.map(l=>l.quantity+' × '+esc(l.title)).join('<br>')}<p>${o.shipping==null?"Entrega a coordinar":"Envío "+money(o.shipping)} · Pago ${esc(o.payment||'sin acreditar')}</p>${o.payment?['En preparación','Enviado','Entregado'].map((v,i)=>btn('stage:'+o.id+':'+i,v,'btn alt')).join(''):''}</details>`).join('')||'Todavía no hay pedidos.'}`:`<form id="login">${field('Clave de administración','pass','','password')}<button class="btn">Ingresar</button><p class="err"></p></form>`}</div>`
 }
 function edit(id){
  const p=A.catalog.products.find(p=>p.id===id)||{active:true}
- popup(`<h2>${id?'Editar':'Nuevo producto'}</h2><form id="product" data-id="${id||''}">${field('Nombre','name',p.name)}<label>Categoría<select name="category">${cats.map(n=>`<option ${p.category===n?'selected':''}>${n}</option>`).join('')}</select></label>${field('Precio en pesos','price',p.price,'number','required min="1"')}${field('Precio anterior','old',p.old,'number','min="0"')}${field('Stock disponible · vacío si está por confirmar','stock',p.stock,'number','min="0"')}<label>Descripción<textarea name="desc">${esc(p.desc)}</textarea></label><label>Foto JPG, PNG o WEBP<input type="file" accept="image/jpeg,image/webp,image/png" name="photo"></label><label><input type="checkbox" name="featured" ${p.featured?'checked':''}> Destacado</label><label><input type="checkbox" name="active" ${p.active?'checked':''}> Publicado</label><button class="btn">Guardar producto</button></form>`)
+ popup(`<h2>${id?'Editar':'Nuevo producto'}</h2><form id="product" data-id="${id||''}">${field('Nombre','name',p.name)}<label>Categoría<select name="category">${cats.map(n=>`<option ${p.category===n?'selected':''}>${n}</option>`).join('')}</select></label>${field('Precio en pesos','price',p.price,'number','required min="1"')}${field('Precio anterior','old',p.old,'number','min="0"')}${field('Stock informativo · no limita ventas','stock',p.stock,'number','min="0"')}<label>Descripción<textarea name="desc">${esc(p.desc)}</textarea></label><label>Foto JPG, PNG o WEBP<input type="file" accept="image/jpeg,image/webp,image/png" name="photo"></label><label><input type="checkbox" name="featured" ${p.featured?'checked':''}> Destacado</label><label><input type="checkbox" name="active" ${p.active?'checked':''}> Publicado</label><button class="btn">Guardar producto</button></form>`)
 }
 function settings(){
  const c=A.catalog
@@ -131,13 +153,13 @@ document.addEventListener('click',async e=>{
  case 'fav':return go('Favoritos')
  case 'like':fav=fav.includes(id)?fav.filter(k=>k!==id):[...fav,id];save();return render()
  case 'detail':return detail(find(id))
- case 'add':if((cart[id]||0)>=(find(id).stock??99))return toast('No hay más unidades disponibles')
+ case 'add':
  cart[id]=(cart[id]||0)+1;save();return bag()
  case 'minus':if(--cart[id]===0)delete cart[id];save();return bag()
  case 'remove':delete cart[id];save();return bag()
  case 'bag':return bag()
  case 'close':return modal.close()
- case 'checkout':return checkout()
+ case 'checkout':return checkout(el)
  case 'edit':return edit(id)
  case 'settings':return settings()
  case 'logout':await api('logout',{});return admin()
@@ -156,25 +178,6 @@ document.addEventListener('submit',async e=>{
  case 'search':return go('Tienda',f.querySelector('input').value.trim())
  case 'resetcp':cp='';save();return bag()
  case 'shipping':cp=b.cp;save();return bag()
- case 'pay':{
-   const lines=items().map(p=>({id:p.id,quantity:p.q}))
-   submit.textContent='Redirigiendo a Mercado Pago...'
-   submit.setAttribute('aria-busy','true')
-   $('dialog .err').textContent=''
-   let payment
-   try{
-     const {token}=await api('delivery',{...b,cp})
-     if(!modal.open||!f.isConnected)return
-     payment=await api('create-preference',lines,{'X-Delivery-Token':token})
-   }catch(err){
-     if(err instanceof TypeError||err instanceof SyntaxError)throw Error('No pudimos conectar con la tienda. Revisá tu conexión e intentá nuevamente.')
-     throw err
-   }
-   const link=payment.init_point
-   if(!link)throw Error('Mercado Pago no devolvió un enlace de pago.')
-   if(modal.open&&f.isConnected)location.assign(link)
-   return
- }
  case 'login':await api('login',b);return admin()
  case 'settings':b.rates=b.rates.split('\n').filter(v=>v.trim()).map(v=>{const m=v.trim().match(/^(\d{4})-(\d{4})=(\d+)$/);if(!m)throw Error('Usá el formato 1000-1499=2500');return {from:+m[1],to:+m[2],cost:+m[3]}})
  await api('settings',{...b,revision:A.catalog.revision});break
@@ -190,7 +193,6 @@ document.addEventListener('submit',async e=>{
  await admin();toast('Cambios guardados')
  }catch(err){const box=modal.open?$('dialog .err'):$('.err');if(box)box.textContent=err.message;else toast(err.message)}finally{
    if(submit)submit.disabled=false
-   if(f.id==='pay'){submit.textContent='Pagar con Mercado Pago';submit.removeAttribute('aria-busy')}
  }
 })
 async function init(){
@@ -210,7 +212,7 @@ async function init(){
    message='Confirmamos tu pago. Gracias por elegir Bella Mujer.'
    cart={};save()
  }else if(o.state!=='Pendiente'){
-   title=o.state==='Vencido'?'Reserva vencida':'Pedido en revisión'
+   title=o.state==='Vencido'?'Enlace vencido':'Pedido en revisión'
    message='Consultanos antes de intentar un nuevo pago.'
  }else if(result==='failure'){
    title='No se completó el pago'

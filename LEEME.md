@@ -8,8 +8,8 @@ En otro sistema, ejecutá `node server.mjs` dentro de la carpeta y abrí la dire
 ## Administrar
 1. Entrá a Administración al pie de la tienda o agregá /admin a la dirección local.
 2. Copiá la clave privada del archivo **datos/acceso.txt**, creado durante el primer inicio. No compartas ese archivo ni la carpeta datos.
-3. En Editar, corregí los precios si cambiaron y cargá el stock real. Dejá el campo vacío para recibir consultas, usá cero para marcar agotado o desactivá Publicado para archivar. Podés cambiar fotos y destacar productos. Para manejar tonos con stock independiente, cargá un producto por tono.
-4. En Portada y envíos configurá WhatsApp, textos y tarifas. Usá una línea por rango de códigos postales de cuatro cifras. Por ejemplo, `1000-1499=2500` cobra $2.500 para ese rango. Es solo un ejemplo. Las zonas sin tarifa se consultan por WhatsApp. No hay cotización automática de transportistas.
+3. Todos los productos publicados se pueden comprar, incluso con stock vacío o cero. El stock es informativo y se descuenta al aprobarse el pago. Desactivá Publicado para retirar un producto.
+4. En Portada y envíos configurá WhatsApp, textos y tarifas. Usá una línea por rango de códigos postales de cuatro cifras. Por ejemplo, `1000-1499=2500` cobra $2.500 para ese rango. Es solo un ejemplo. Si el cliente no calcula el envío o no hay tarifa, se cobran solo los productos y se coordina la entrega después. No hay cotización automática de transportistas.
 5. En Pedidos aparecen las operaciones iniciadas por Mercado Pago. Los mensajes por WhatsApp se coordinan por separado. Verificá el cobro y la disponibilidad antes de despachar, especialmente si figura un pago tardío.
 
 La base SQLite **datos/tienda.db** conserva el catálogo, las imágenes cargadas, las tarifas y los pedidos. Cerrá el servidor antes de copiar la carpeta datos como respaldo. El ZIP inicial no contiene datos privados ni modificaciones posteriores.
@@ -25,7 +25,7 @@ Para publicar en Netlify usá el procedimiento de abajo. Si preferís alojar la 
 - DATA con una ruta persistente privada, opcional
 - PORT con el puerto interno elegido
 
-Configurá eventos de pagos en Mercado Pago para **/api/webhook** sobre tu dominio. Probá con credenciales de prueba antes de habilitar cobros reales. La compra requiere stock confirmado y tarifa válida. La reserva dura 30 minutos y se libera al consultar el catálogo o los pedidos tras vencer. El regreso del navegador no acredita pagos. El servidor valida la firma y consulta la operación. Los pagos tardíos y devoluciones requieren revisión manual.
+Configurá eventos de pagos en Mercado Pago para **/api/webhook** sobre tu dominio. Probá con credenciales de prueba antes de habilitar cobros reales. El enlace de pago dura 30 minutos. El regreso del navegador no acredita pagos. El servidor valida la firma y consulta la operación. Los pagos tardíos y devoluciones requieren revisión manual.
 
 Ejecutá npm test para probar el panel y el flujo simulado con una base temporal sin contactar a Mercado Pago. Antes del lanzamiento revisá los datos comerciales, condiciones de entrega, cambios, privacidad, facturación, copias de seguridad y límites de solicitudes del hosting.
 
@@ -45,7 +45,7 @@ npm.cmd start
 
 Abrí http://127.0.0.1:4173/ y detené el proceso con Ctrl+C. El acceso directo de Windows usa el puerto 4286. Las pruebas usan el 4397, datos temporales y respuestas simuladas del proveedor. No cobran dinero.
 
-El formulario envía los datos de entrega a POST /api/delivery. La respuesta contiene un token de un solo uso válido por cinco minutos. POST /api/create-preference recibe el token en X-Delivery-Token y un cuerpo JSON como [{"id":"BM-MAQ-001","quantity":2}]. La tienda toma los precios, títulos, disponibilidad y tarifas de SQLite. La respuesta contiene init_point, que en pruebas apunta al checkout de sandbox.
+El carrito llama directamente a POST /api/create-preference. El código postal es opcional y se envía en X-Shipping-Postcode al calcular una tarifa. El cuerpo JSON contiene solo productos como [{"id":"BM-MAQ-001","quantity":2}]. La tienda toma los precios, títulos y tarifas de la base del servidor. La respuesta contiene init_point, que en pruebas apunta al checkout de sandbox.
 
 Para una prueba externa usá un dominio HTTPS de prueba o un túnel HTTPS al puerto local. Configurá BASE_URL sin barra final, MP_SANDBOX=true, MP_ACCESS_TOKEN y MP_SECRET en .env, reiniciá y abrí la dirección HTTPS. Configurá notificaciones de pagos para /api/webhook y cargá stock y tarifas desde /admin en la base de prueba. Los retornos success, pending y failure se distinguen por el parámetro resultado. Solo el pago consultado por el backend permite confirmar el pedido.
 

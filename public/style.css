@@ -86,3 +86,12 @@ dialog{background:#120f12;color:white;border:1px solid var(--line);border-radius
   .hero .btn{padding:12px 15px;font-size:12px}
   .motion{right:1.5%;width:32px;height:32px;bottom:28px}
 }
+
+.cart-pay{position:sticky;top:-32px;z-index:2;background:#120f12;padding:12px 0 8px}
+.cart-pay .row{margin:0 0 12px}
+.cart-pay .btn{width:100%;font-size:16px}
+.cart-pay .err:empty{margin:0}
+.cart-help{text-align:center}
+.cart-help .btn{width:auto;font-size:13px;padding:8px 14px;min-height:36px;gap:7px}
+.cart-help svg{width:17px;height:17px}
+@media(max-width:620px){.cart-pay{top:-22px}}

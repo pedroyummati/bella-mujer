@@ -18,14 +18,13 @@ db.exec('CREATE TABLE IF NOT EXISTS store(id TEXT PRIMARY KEY, json TEXT); CREAT
 const get=id=>JSON.parse(db.prepare('SELECT json FROM store WHERE id=?').get(id)?.json||'null')
 const save=(id,obj)=>db.prepare('INSERT OR REPLACE INTO store VALUES(?,?)').run(id,JSON.stringify(obj))
 
-const sessions=new Map(),deliveries=new Map(),attempts=new Map()
+const sessions=new Map(),attempts=new Map()
 setInterval(()=>{
  const now=Date.now()
- for(const [key,d] of deliveries)if(d.expires<=now)deliveries.delete(key)
  for(const [key,t] of sessions)if(t<=now)sessions.delete(key)
 },60000).unref()
 const shop=createShop({
- origin,secret,get,save,sessions,deliveries,attempts,
+ origin,secret,get,save,sessions,attempts,
  getImage:id=>db.prepare('SELECT * FROM images WHERE id=?').get(id),
  saveImage:(id,bytes,mime)=>db.prepare('INSERT INTO images VALUES(?,?,?)').run(id,bytes,mime),
  transaction(fn){
