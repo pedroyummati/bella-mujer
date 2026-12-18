@@ -45,7 +45,7 @@ npm.cmd start
 
 Abrí http://127.0.0.1:4173/ y detené el proceso con Ctrl+C. El acceso directo de Windows usa el puerto 4286. Las pruebas usan el 4397, datos temporales y respuestas simuladas del proveedor. No cobran dinero.
 
-El carrito llama directamente a POST /api/create-preference. El código postal es opcional y se envía en X-Shipping-Postcode al calcular una tarifa. El cuerpo JSON contiene solo productos como [{"id":"BM-MAQ-001","quantity":2}]. La tienda toma los precios, títulos y tarifas de la base del servidor. La respuesta contiene init_point, que en pruebas apunta al checkout de sandbox.
+El carrito llama directamente a POST /.netlify/functions/create-preference. El código postal es opcional y se envía en X-Shipping-Postcode al calcular una tarifa. El cuerpo JSON contiene solo productos como [{"id":"BM-MAQ-001","quantity":2}]. La tienda toma los precios, títulos y tarifas de la base del servidor. La respuesta contiene init_point y sandbox_init_point. El carrito usa sandbox_init_point en pruebas.
 
 Para una prueba externa usá un dominio HTTPS de prueba o un túnel HTTPS al puerto local. Configurá BASE_URL sin barra final, MP_SANDBOX=true, MP_ACCESS_TOKEN y MP_SECRET en .env, reiniciá y abrí la dirección HTTPS. Configurá notificaciones de pagos para /api/webhook y cargá stock y tarifas desde /admin en la base de prueba. Los retornos success, pending y failure se distinguen por el parámetro resultado. Solo el pago consultado por el backend permite confirmar el pedido.
 
@@ -56,3 +56,4 @@ Para una prueba externa usá un dominio HTTPS de prueba o un túnel HTTPS al pue
 3. La migración en netlify/database/migrations crea las tablas de PostgreSQL. No copies datos/ al sitio. La base remota se inicia con los cuatro productos originales. Cargá el stock, los cambios de catálogo y las tarifas de envío en /admin del sitio. La base local es independiente.
 4. En Mercado Pago configurá el evento payment para https://TU-DOMINIO/api/webhook. Probá con cuentas de prueba y confirmá el pedido en /admin antes de pasar a producción. Para cobrar, configurá las credenciales de producción, la firma correspondiente y MP_SANDBOX=false. Volvé a desplegar tras cambiar variables.
 5. Para probar desde PowerShell en esta PC, entrá a BellaMujer y ejecutá & ".\Probar tienda.cmd". El parámetro --solo-pruebas omite el inicio del servidor. El script instala las dependencias bloqueadas, ejecuta los dos escenarios simulados y abre el servidor en http://127.0.0.1:4173/. Usá Ctrl+C para detenerlo.
+

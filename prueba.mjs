@@ -11,11 +11,11 @@ global.fetch=async(url,opt)=>{
  assert(String(url).startsWith('https://api.mercadopago.com/'))
  assert.equal(opt.headers.Authorization,'Bearer test')
  if(fail)return Response.json({message:'test error'},{status:400})
- if(opt.body){preference=JSON.parse(opt.body);ref=preference.external_reference;return Response.json({sandbox_init_point:'https://sandbox.mercadopago.com.ar/pago',init_point:'https://www.mercadopago.com.ar/pago'})}
+ if(opt.body){assert.equal(String(url),'https://api.mercadopago.com/checkout/preferences');assert.equal(opt.method,'POST');preference=JSON.parse(opt.body);ref=preference.external_reference;return Response.json({sandbox_init_point:'https://sandbox.mercadopago.com.ar/pago',init_point:'https://www.mercadopago.com.ar/pago'})}
  return Response.json({id:321,live_mode:production,external_reference:ref,status,transaction_amount:amount,currency_id:'ARS'})
 }
 async function call(path,body,code=200,headers={}){
- const r=await request('http://127.0.0.1:4397/api/'+path,{method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,headers:{origin,cookie,'content-type':'application/json',...headers}})
+ const r=await request('http://127.0.0.1:4397/'+(path==='create-preference'?'.netlify/functions/create-preference':'api/'+path),{method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,headers:{origin,cookie,'content-type':'application/json',...headers}})
  if(r.headers.has('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0]
  const result=await r.json()
  assert.equal(r.status,code,JSON.stringify(result))
@@ -39,7 +39,7 @@ try{
    await call('create-preference',invalid,400,headers)
  }
  const result=await call('create-preference',[{...item,unit_price:1,price:0,title:'Falso',currency_id:'USD',total:1}],200,headers)
- assert.deepEqual(result,{init_point:production?'https://www.mercadopago.com.ar/pago':'https://sandbox.mercadopago.com.ar/pago'})
+ assert.deepEqual(result,{init_point:'https://www.mercadopago.com.ar/pago',sandbox_init_point:'https://sandbox.mercadopago.com.ar/pago',sandbox:!production})
  assert.deepEqual(preference.items,[{...item,title:product.name,unit_price:3000,currency_id:'ARS'}])
  assert.equal(preference.shipments.cost,1000)
  assert.equal(preference.auto_return,'approved')

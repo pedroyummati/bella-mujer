@@ -1,7 +1,7 @@
 import {MercadoPagoConfig,Preference,Payment} from 'mercadopago'
 import {randomUUID,createHmac,timingSafeEqual} from 'node:crypto'
 
-export function createShop({origin,secret,get,save,sessions,attempts,getImage,saveImage,transaction,serve}){
+export function createShop({origin,createPreference,secret,get,save,sessions,attempts,getImage,saveImage,transaction,serve}){
 const {MP_SECRET,MP_SANDBOX='true'}=process.env
 const MP_ACCESS_TOKEN=process.env.MP_ACCESS_TOKEN
 const secure=origin.startsWith('https://')
@@ -99,8 +99,8 @@ return async function handle(req,res){
  }
  if(path==='/api/logout'){sessions.delete(sid);return send(true)}
  const {catalog:c,orders}=update()
- if(path==='/api/create-preference'){
- check(live,'Mercado Pago todavía no está configurado en esta tienda. No se realizó ningún cobro.')
+ if(path==='/api/create-preference'||path==='/.netlify/functions/create-preference'){
+ check(MP_ACCESS_TOKEN&&secure&&new URL(origin).origin===origin,'No se pudo iniciar el pago. Revisá la conexión HTTPS y las credenciales del servidor.')
  const cp=req.headers['x-shipping-postcode']||''
  const rate=/^\d{4}$/.test(cp)?c.rates.find(r=>r.from<=Number(cp)&&r.to>=Number(cp)):null
  const lines=[]
@@ -120,18 +120,25 @@ return async function handle(req,res){
  orders.unshift(order);commit(c,orders)
  const back=origin+'/?pedido='+id
  try{
- const pref=await new Preference(client).create({body:{
+ const body={
    items:lines,external_reference:id,
    ...(rate?{shipments:{cost:rate.cost,mode:'not_specified'}}:{}),
    expires:true,expiration_date_to:new Date(until).toISOString(),
    notification_url:origin+'/api/webhook',
    back_urls:{success:back+'&resultado=success',pending:back+'&resultado=pending',failure:back+'&resultado=failure'},
    auto_return:'approved'
- }})
- const field=sandbox?'sandbox_init_point':'init_point'
- const link=new URL(pref[field])
- check(link.protocol==='https:'&&['www.mercadopago.com.ar','sandbox.mercadopago.com.ar','www.mercadopago.com','sandbox.mercadopago.com'].includes(link.hostname))
- return send({init_point:link.href})
+ }
+ const pref=createPreference?await createPreference(body):await new Preference(client).create({body})
+ function checkoutURL(value){
+   if(!value)return null
+   const link=new URL(value)
+   check(link.protocol==='https:'&&['www.mercadopago.com.ar','sandbox.mercadopago.com.ar','www.mercadopago.com','sandbox.mercadopago.com'].includes(link.hostname))
+   return link.href
+ }
+ const init_point=checkoutURL(pref.init_point)
+ const sandbox_init_point=checkoutURL(pref.sandbox_init_point)
+ check(sandbox?sandbox_init_point:init_point)
+ return send({init_point,sandbox_init_point,sandbox})
  }catch{
    const current=get('orders')
    current.find(o=>o.id===id).until=0

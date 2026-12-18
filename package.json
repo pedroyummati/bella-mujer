@@ -1,6 +1,7 @@
 {
   "name": "bella-mujer",
   "private": true,
+  "type": "module",
   "engines": {
     "node": ">=24"
   },

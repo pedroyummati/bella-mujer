@@ -1,3 +1,4 @@
+import {createPreference} from './netlify/functions/create-preference.js'
 import {createServer} from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
 import {randomBytes} from 'node:crypto'
@@ -24,7 +25,7 @@ setInterval(()=>{
  for(const [key,t] of sessions)if(t<=now)sessions.delete(key)
 },60000).unref()
 const shop=createShop({
- origin,secret,get,save,sessions,attempts,
+ origin,createPreference,secret,get,save,sessions,attempts,
  getImage:id=>db.prepare('SELECT * FROM images WHERE id=?').get(id),
  saveImage:(id,bytes,mime)=>db.prepare('INSERT INTO images VALUES(?,?,?)').run(id,bytes,mime),
  transaction(fn){

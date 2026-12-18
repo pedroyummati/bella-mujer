@@ -4,14 +4,14 @@ import { createShop } from '../../shop.mjs'
 
 export const config = {path: ['/api/*', '/img/*']}
 let database
-export default async function store(request,context){
+export default async function store(request,context,createPreference){
   database ??= getDatabase()
-  return dispatch(request,context,database.pool)
+  return dispatch(request,context,database.pool,createPreference)
 }
 
 // Adaptador para compartir el catálogo, la validación de precios y los pagos
 // con el servidor local. Ninguna sesión depende de que se reutilice la función.
-export async function dispatch(request,context,pool){
+export async function dispatch(request,context,pool,createPreference){
   const url=new URL(request.url)
   const origin=process.env.BASE_URL || process.env.URL
   if(!origin || new URL(origin).origin!==origin || url.origin!==origin){
@@ -42,7 +42,7 @@ export async function dispatch(request,context,pool){
     for(const [k,t] of sessions)if(t<=now)sessions.delete(k)
     for(const [k,a] of attempts)if(!a.some(t=>t>now-60000))attempts.delete(k)
     const handle=createShop({
-      origin,secret:process.env.ADMIN_PASSWORD,sessions,attempts,
+      origin,createPreference,secret:process.env.ADMIN_PASSWORD,sessions,attempts,
       get:k=>structuredClone(state[k]),save:(k,v)=>{state[k]=structuredClone(v)},
       transaction:fn=>fn(),
       async getImage(id){

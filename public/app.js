@@ -11,7 +11,7 @@ const wa=msg=>`https://wa.me/${C.phone}?text=${encodeURIComponent(msg)}`
 const contact=(msg,label='Consultar por WhatsApp')=>`<a class="btn alt" target="_blank" rel="noopener" href="${wa(msg)}">${icon('wa')}${label}</a>`
 function toast(s){if(modal.open&&$('dialog .err')){$('dialog .err').textContent=s;return}$('#toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',3300)}
 async function api(route,data,headers={}){
- const r=await fetch('/api/'+route,data?{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data)}:{})
+ const r=await fetch(route.startsWith('/')?route:'/api/'+route,data?{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data)}:{})
  const j=await r.json();if(j?.error)throw Error(j.error);return j
 }
 function popup(body){modal.innerHTML=`<button class="close" data-act="close" aria-label="Cerrar">${icon('x')}</button>`+body+'<p class="err" role="alert"></p>';modal.showModal();modal.scrollTop=0}
@@ -111,9 +111,10 @@ async function checkout(button){
  error.textContent=''
  try{
    const lines=items().map(p=>({id:p.id,quantity:p.q}))
-   const payment=await api('create-preference',lines,rate()?{'X-Shipping-Postcode':cp}:{})
-   if(!payment.init_point)throw Error('Mercado Pago no devolvió un enlace de pago.')
-   if(modal.open&&button.isConnected)location.assign(payment.init_point)
+   const data=await api('/.netlify/functions/create-preference',lines,rate()?{'X-Shipping-Postcode':cp}:{})
+   const target=data.sandbox ? data.sandbox_init_point : (data.init_point || data.sandbox_init_point)
+   if(!target)throw Error('Mercado Pago no devolvió un enlace de pago.')
+   if(modal.open&&button.isConnected)location.assign(target)
  }catch(err){
    error.textContent=err instanceof TypeError||err instanceof SyntaxError?'No pudimos conectar con la tienda. Intentá nuevamente.':err.message
  }finally{
